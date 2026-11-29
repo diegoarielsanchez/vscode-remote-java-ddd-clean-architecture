@@ -749,6 +749,21 @@ docker run -d --name identity-service --network ddd-clean-net -p 8090:8090 \
 > MSR (the Medical Sales Rep Service step below), re-run this command with its id, e.g. `-e IDENTITY_SEED_MSR_ID=0cd948b6-8ceb-42cb-9647-1bc6e72a3ade`,
 > and log in again: accounts are read at startup and old tokens keep their old claims.
 
+> **One account per rep.** Linking `user` is the quick way to try things. With more than one rep, give each its
+> own account instead — `ROLE_USER` plus that rep's `msr_id`, so each rep can only act as themselves:
+>
+> ```bash
+>   -e IDENTITY_MSRUSERS_0_USERNAME=ana \
+>   -e IDENTITY_MSRUSERS_0_PASSWORDHASH='$2a$12$...' \
+>   -e IDENTITY_MSRUSERS_0_MEDICALSALESREPID=0cd948b6-8ceb-42cb-9647-1bc6e72a3ade \
+> ```
+>
+> Add `_1_`, `_2_`, ... for more reps (with compose, set `IDENTITY_MSR_<n>_USERNAME` / `_PASSWORD_HASH` / `_ID` in
+> `.env`; slots 0–2 are wired). identity-service refuses to start on a duplicate username, an MSR linked to two
+> accounts, a rep account without its MSR id, or an agent/admin linked to an MSR — that would let a privileged
+> account also act as a rep. Keep the account the back office and Settlement UI use (`IDENTITY_CLIENT_USERNAME`)
+> unlinked.
+
 > Under the `prod` profile identity-service refuses to start without `IDENTITY_SEED_USERNAME` and a BCrypt
 > `IDENTITY_SEED_PASSWORD_HASH`. The hashes above are dev credentials only — `user` / `Apatehia65$`, the admin
 > `admin` / `Admin-dev-2026!` and the AI Agent Service account `agent` / `Agent-dev-2026!` — so use your own anywhere else
@@ -758,7 +773,7 @@ docker run -d --name identity-service --network ddd-clean-net -p 8090:8090 \
 > Who can do what: `user` (`ROLE_USER`) reads and works with its own records. The admin (`ROLE_ADMIN`) is needed to
 > create/update products and to activate/deactivate MSRs, HCPs and products — `user` gets `403` there. Approving
 > orders and changing stock need the AI Agent Service account (`agent`, `ROLE_AGENT`). Placing orders and visits
-> needs `user` linked to an MSR (`IDENTITY_SEED_MSR_ID`, see the note above).
+> needs an account linked to an MSR (`IDENTITY_SEED_MSR_ID` or a per-rep account, see the notes above).
 
 Auth endpoint: `POST http://localhost:8090/auth/login`
 
@@ -1273,7 +1288,7 @@ All endpoints are accessible via the **API Gateway** at `http://localhost:8080`.
 
 All authentication is handled by the **Identity Service**. The endpoint is exposed directly on port `8090` and proxied through the API Gateway at `http://localhost:8080/auth/login`.
 
-Dev credential: `user` / `Apatehia65$` (dev profile only — under `prod`, set `IDENTITY_SEED_USERNAME` and a BCrypt `IDENTITY_SEED_PASSWORD_HASH`; see `.env.example`). Approving/rejecting orders and changing stock need the AI Agent Service account (`ROLE_AGENT`), which exists only when `IDENTITY_AGENT_USERNAME` / `IDENTITY_AGENT_PASSWORD_HASH` are set. Managing the catalog and activating/deactivating HCPs, MSRs and products need the admin account (`ROLE_ADMIN`, `IDENTITY_ADMIN_USERNAME` / `IDENTITY_ADMIN_PASSWORD_HASH`). Set `IDENTITY_SEED_MSR_ID` to an existing MSR's id to let the regular user create visits, visit plans and orders for that MSR and confirm delivery of its orders — without it they get `403`.
+Dev credential: `user` / `Apatehia65$` (dev profile only — under `prod`, set `IDENTITY_SEED_USERNAME` and a BCrypt `IDENTITY_SEED_PASSWORD_HASH`; see `.env.example`). Approving/rejecting orders and changing stock need the AI Agent Service account (`ROLE_AGENT`), which exists only when `IDENTITY_AGENT_USERNAME` / `IDENTITY_AGENT_PASSWORD_HASH` are set. Managing the catalog and activating/deactivating HCPs, MSRs and products need the admin account (`ROLE_ADMIN`, `IDENTITY_ADMIN_USERNAME` / `IDENTITY_ADMIN_PASSWORD_HASH`). Set `IDENTITY_SEED_MSR_ID` to an existing MSR's id to let the regular user create visits, visit plans and orders for that MSR and confirm delivery of its orders — without it they get `403`. With several reps, give each its own account instead (`IDENTITY_MSRUSERS_<n>_USERNAME` / `_PASSWORDHASH` / `_MEDICALSALESREPID`).
 
 | Method | Path | Description |
 |---|---|---|
