@@ -22,7 +22,11 @@ class InMemoryUserRepositoryTest {
     private InMemoryUserRepository repository;
 
     private static InMemoryUserRepository repo(Account seed, Account agent, Account admin) {
-        return new InMemoryUserRepository(new SeedAccountsProperties(seed, agent, admin));
+        return new InMemoryUserRepository(new SeedAccountsProperties(seed, agent, admin, List.of()));
+    }
+
+    private static InMemoryUserRepository repo(Account seed, List<Account> reps) {
+        return new InMemoryUserRepository(new SeedAccountsProperties(seed, null, null, reps));
     }
 
     private static Account account(String username, String passwordHash) {
@@ -119,6 +123,86 @@ class InMemoryUserRepositoryTest {
 
         assertEquals(Optional.of("msr-42"), repo.findByUsername("rep").orElseThrow().getMedicalSalesRepId());
         assertTrue(repository.findByUsername("user").orElseThrow().getMedicalSalesRepId().isEmpty());
+    }
+
+    @Test
+    @DisplayName("a blank Medical Sales Rep id should mean no link, not an empty msr_id claim")
+    void blankMedicalSalesRepIdShouldMeanNoLink() {
+        InMemoryUserRepository repo = repo(new Account("user", SEED_HASH, ""), null, null);
+
+        assertTrue(repo.findByUsername("user").orElseThrow().getMedicalSalesRepId().isEmpty());
+    }
+
+    // ── per-rep accounts ─────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("should seed each MSR account with ROLE_USER only and its own Medical Sales Rep")
+    void shouldSeedEachMsrAccount() {
+        InMemoryUserRepository repo = repo(account("user", SEED_HASH), List.of(
+                new Account("ana", SEED_HASH, "msr-1"),
+                new Account("bruno", SEED_HASH, "msr-2")));
+
+        User ana = repo.findByUsername("ana").orElseThrow();
+        User bruno = repo.findByUsername("bruno").orElseThrow();
+        assertEquals(List.of(UserRole.ROLE_USER), ana.getRoles());
+        assertEquals(List.of(UserRole.ROLE_USER), bruno.getRoles());
+        assertEquals(Optional.of("msr-1"), ana.getMedicalSalesRepId());
+        assertEquals(Optional.of("msr-2"), bruno.getMedicalSalesRepId());
+        assertTrue(repo.findByUsername("user").orElseThrow().getMedicalSalesRepId().isEmpty(),
+                "the regular user stays unlinked");
+    }
+
+    @Test
+    @DisplayName("should skip MSR entries left without a username")
+    void shouldSkipUnconfiguredMsrEntries() {
+        InMemoryUserRepository repo = repo(account("user", SEED_HASH), List.of(
+                new Account("", "", ""), new Account("ana", SEED_HASH, "msr-1"), new Account(null, null, null)));
+
+        assertTrue(repo.findByUsername("ana").isPresent());
+        assertTrue(repo.findByUsername("").isEmpty());
+    }
+
+    @Test
+    @DisplayName("should refuse an MSR account without its Medical Sales Rep")
+    void shouldRejectMsrAccountWithoutRep() {
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> repo(null, List.of(new Account("ana", SEED_HASH, " "))));
+        assertTrue(e.getMessage().contains("identity.msr-users[0].medical-sales-rep-id"), e.getMessage());
+    }
+
+    @Test
+    @DisplayName("should refuse an MSR account with a plain-text password")
+    void shouldRejectPlainTextMsrPassword() {
+        assertThrows(IllegalStateException.class,
+                () -> repo(null, List.of(new Account("ana", "secret", "msr-1"))));
+    }
+
+    @Test
+    @DisplayName("should refuse a username used by two accounts instead of letting the later one win")
+    void shouldRejectDuplicateUsername() {
+        assertThrows(IllegalStateException.class,
+                () -> repo(account("user", SEED_HASH), List.of(new Account("user", SEED_HASH, "msr-1"))));
+        assertThrows(IllegalStateException.class,
+                () -> repo(account("user", SEED_HASH), null, account("user", SEED_HASH)),
+                "an admin named like the regular user would otherwise replace it");
+    }
+
+    @Test
+    @DisplayName("should refuse one Medical Sales Rep linked to two accounts")
+    void shouldRejectRepLinkedTwice() {
+        assertThrows(IllegalStateException.class, () -> repo(new Account("user", SEED_HASH, "msr-1"),
+                List.of(new Account("ana", SEED_HASH, "msr-1"))));
+        assertThrows(IllegalStateException.class, () -> repo(null, List.of(
+                new Account("ana", SEED_HASH, "msr-1"), new Account("bruno", SEED_HASH, "msr-1"))));
+    }
+
+    @Test
+    @DisplayName("should refuse an agent or admin linked to a Medical Sales Rep")
+    void shouldRejectPrivilegedAccountLinkedToRep() {
+        assertThrows(IllegalStateException.class,
+                () -> repo(account("user", SEED_HASH), new Account("agent", SEED_HASH, "msr-1"), null));
+        assertThrows(IllegalStateException.class,
+                () -> repo(account("user", SEED_HASH), null, new Account("admin", SEED_HASH, "msr-1")));
     }
 
     // ── lookup ───────────────────────────────────────────────────────────────

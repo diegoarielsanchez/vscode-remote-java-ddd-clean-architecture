@@ -27,7 +27,7 @@ Only the latest commit on `main` receives security fixes.
 
 ## OWASP Security Hardening Applied to This Project
 
-This project has been hardened against the [OWASP Top 10 (2021)](https://owasp.org/Top10/) risks. The sections below document each finding category, the specific vulnerability identified, and the fix applied.
+This project has been hardened against the [OWASP Top 10 (2025)](https://owasp.org/Top10/) risks. The sections below document each finding category, the specific vulnerability identified, and the fix applied.
 
 ---
 
@@ -69,7 +69,7 @@ authz.requestMatchers("/api/**").hasRole("USER");   // must come after
 **Finding 4 — Any User Could Confirm Any Order's Delivery (CWE-639 Authorization Bypass Through User-Controlled Key):** `POST /api/v1/orders/{id}/confirm-delivery` accepted any logged-in user for any order id.
 
 **Fix:** Only the AI Agent Service, or the Medical Sales Rep the order was placed for, may confirm delivery:
-- identity-service accounts can be linked to an MSR (`identity.seed-user.medical-sales-rep-id`), and the token then carries an `msr_id` claim.
+- identity-service accounts can be linked to an MSR (`identity.seed-user.medical-sales-rep-id`, or one account per rep in `identity.msr-users[n]`), and the token then carries an `msr_id` claim. Startup fails if a username or an MSR is used by two accounts, or if the agent or admin is linked to an MSR, so a privileged account can never also act as a rep. A blank MSR id means no link rather than an empty `msr_id` claim.
 - order-service's JWT filter exposes that claim, and the controller refuses callers who are neither `ROLE_AGENT` nor linked to an MSR (`403`).
 - `ConfirmOrderDeliveryUseCase` checks the order belongs to the caller's MSR. Someone else's order gets the same `"Order not found."` as a missing one, so order ids can't be probed.
 - Ownership is only meaningful if it can't be chosen freely, so `POST /api/v1/orders/create` no longer trusts the body's `medicalSalesRepId`: the order is always placed for the caller's `msr_id`. Callers not linked to an MSR get `403`, and so does a body naming a different MSR.
