@@ -92,6 +92,48 @@
       "problemMatcher": []
     },
     {
+      "label": "8. Product Catalog Service",
+      "type": "shell",
+      "command": "mvn",
+      "args": ["-pl", "product-catalog-service/catalog-application", "-am", "spring-boot:run", "--no-transfer-progress"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "9. Order Service",
+      "type": "shell",
+      "command": "mvn",
+      "args": ["-pl", "order-service/order-application", "-am", "spring-boot:run", "--no-transfer-progress"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "10. Assistant Service (off by default)",
+      "type": "shell",
+      "command": "mvn",
+      "args": ["-pl", "assistant-service/assistant-application", "-am", "spring-boot:run", "--no-transfer-progress"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "10b. Assistant Service (enabled, asks for API key)",
+      "type": "shell",
+      "command": "mvn",
+      "args": ["-pl", "assistant-service/assistant-application", "-am", "spring-boot:run", "--no-transfer-progress"],
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "ASSISTANT_ENABLED": "true",
+          "ANTHROPIC_API_KEY": "${input:anthropicApiKey}"
+        }
+      },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
       "label": "Run All Microservices (script)",
       "type": "shell",
       "command": "./start-all-services.sh",
@@ -102,6 +144,14 @@
         "reveal": "always",
         "panel": "new"
       }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "anthropicApiKey",
+      "type": "promptString",
+      "description": "Anthropic API key for assistant-service (not saved)",
+      "password": true
     }
   ]
 }

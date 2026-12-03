@@ -68,6 +68,24 @@ Strict JSON Schema: every property required, no other property allowed. Limits a
 
 Port 8093. Build: `./mvnw -pl assistant-service/assistant-application -am verify`; image: `./assistant-service/build.sh`.
 
+## Run it locally
+
+From the repo root (or let `./start-all-services.sh` start it with the other services):
+
+```bash
+# Switched off (default): starts, registers with Eureka, /api/v1/assistant/** answers 404
+mvn -pl assistant-service/assistant-application -am spring-boot:run
+
+# Switched on (dev profile only)
+ASSISTANT_ENABLED=true ANTHROPIC_API_KEY='sk-ant-...' \
+mvn -pl assistant-service/assistant-application -am spring-boot:run
+```
+
+When it is on, start Eureka, the API Gateway, identity-service and the services its tools call (healthcare-prof,
+visit, product-catalog, order) first, and log in as a rep: the token needs an `msr_id` claim. Call it through the
+gateway at `http://localhost:8080/api/v1/assistant/...`. The service itself listens on `127.0.0.1:8093`, where
+Swagger UI is at `/swagger-ui/index.html`.
+
 ## Before enabling it
 
 - **Durable stores.** Drafts, conversation history and the audit trail are in memory. Replace them with JPA
@@ -79,4 +97,5 @@ Port 8093. Build: `./mvnw -pl assistant-service/assistant-application -am verify
   the expected drafts (including prompt-injection cases), re-run whenever the model or the prompt changes.
 - **Data protection.** Agree with the DPO what HCP data may be sent to the model provider, and the provider's data
   processing and retention terms.
-- **Wiring.** API Gateway route for `/api/v1/assistant/**`, docker-compose entry, the UI for drafts.
+- **UI.** Screens for the conversation and for reviewing, confirming and discarding drafts. (The API Gateway
+  route, the docker-compose entry and `start-all-services.sh` are in place; compose runs it switched off.)

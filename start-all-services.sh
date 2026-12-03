@@ -64,6 +64,9 @@ start_service "visit-application"     "visit-service/visit-application" "DB_PASS
 start_service "settlement-application" "settlement-service/settlement-application"
 start_service "catalog-application"   "product-catalog-service/catalog-application"
 start_service "order-application"     "order-service/order-application"
+# Starts with the assistant switched off (ASSISTANT_ENABLED=false): no model calls, /api/v1/assistant/** answers 404.
+# To turn it on, export ASSISTANT_ENABLED=true and ANTHROPIC_API_KEY before running this script.
+start_service "assistant-application" "assistant-service/assistant-application"
 
 echo ""
 echo "============================================================"
