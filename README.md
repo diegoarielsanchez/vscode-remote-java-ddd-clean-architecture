@@ -572,6 +572,39 @@ mvn -pl order-service/order-application -am spring-boot:run
 # Listens on: http://localhost:8092
 ```
 
+**Terminal 10 — Assistant Service (optional)**
+
+> **Off by default.** With `ASSISTANT_ENABLED` unset no model is called, no API key is needed and
+> `/api/v1/assistant/**` answers `404`. When on, its tools call the Healthcare Prof, Visit, Product Catalog and
+> Order services through Eureka, with the caller's own token. Calls need a token with an `msr_id` claim: a per-rep
+> account or the regular user linked to an MSR (`IDENTITY_SEED_MSR_ID`). See [assistant-service/README.md](assistant-service/README.md).
+
+```bash
+# Switched off (default)
+mvn -pl assistant-service/assistant-application -am spring-boot:run
+
+# Switched on: drafts orders with Claude (dev only; it refuses to start enabled under the prod profile)
+ASSISTANT_ENABLED=true ANTHROPIC_API_KEY='sk-ant-...' \
+mvn -pl assistant-service/assistant-application -am spring-boot:run
+
+# Ready when: "Started AssistantApplication" appears
+# Listens on: http://localhost:8093 (gateway route: /api/v1/assistant/**)
+```
+
+Try it once it is on (through the gateway, with a rep's token):
+
+```bash
+curl -s -X POST http://localhost:8080/api/v1/assistant/messages \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"text": "Prepare an order for my last visit to Dr. Perez"}'
+# → {"conversationId": "...", "text": "...", "draftId": "..."}
+# Review it with GET /api/v1/assistant/drafts/{draftId}, then POST .../confirm or .../discard
+```
+
+> If the gateway answers `500` and its log shows `Connection refused: /<ip>:8093`, the service registered its
+> network IP with Eureka but listens only on `127.0.0.1`. Start it with `SERVER_ADDRESS=0.0.0.0` in front of the
+> command (the same applies to the other services).
+
 > **Optional — activate MinIO file storage** (requires `minio-ddd-clean` container running, see step 1):
 > ```bash
 > SPRING_PROFILES_ACTIVE=dev,minio \
@@ -586,7 +619,7 @@ All commands run from the repo root.
 
 > **Shortcut — start everything with one command**
 >
-> Instead of opening nine terminals, you can use the provided shell script which handles ordering and health-checks automatically:
+> Instead of opening ten terminals, you can use the provided shell script which handles ordering and health-checks automatically:
 >
 > ```bash
 > # Make executable (first time only)
@@ -1083,6 +1116,7 @@ This starts:
 | `settlement-service` | none | `prod` |
 | `product-catalog-service` (2 replicas) | none | `prod` |
 | `order-service` (2 replicas) | none | `prod` |
+| `assistant-service` | none | `prod` (assistant switched off) |
 | `redis` | none | internal cache for Visit, Order and Product Catalog |
 | `pwa` | `8082` (http://localhost:8082) | nginx, proxies `/api` + `/auth` to the gateway |
 | `backoffice-ui` | `8083` (http://localhost:8083) | Next.js BFF, calls the gateway |
@@ -1273,6 +1307,7 @@ is already configured to send to the collector.
 | Settlement | 8089 | `settlement-service/settlement-application` | MySQL `settlementdb` |
 | Product Catalog | 8091 | `product-catalog-service/catalog-application` | PostgreSQL `productcatalog_db` |
 | Order | 8092 | `order-service/order-application` | PostgreSQL `order_db` |
+| Assistant (optional) | 8093 | `assistant-service/assistant-application` | — (in-memory) |
 | RabbitMQ | 5672 / 15672 | external (user-managed) | — |
 | MedRep PWA | 5174 (`npm run dev`) / 8082 (compose) | `pwa` | — |
 | Back office | 5175 (`npm run dev`) / 8083 (compose) | `backoffice-ui` | — |
@@ -1634,6 +1669,7 @@ Each microservice exposes an interactive Swagger UI (powered by **springdoc-open
 | Settlement | http://localhost:8089/swagger-ui/index.html | http://localhost:8089/v3/api-docs |
 | Product Catalog | http://localhost:8091/swagger-ui/index.html | http://localhost:8091/v3/api-docs |
 | Order | http://localhost:8092/swagger-ui/index.html | http://localhost:8092/v3/api-docs |
+| Assistant | http://localhost:8093/swagger-ui/index.html | http://localhost:8093/v3/api-docs |
 
 ### How to authenticate in Swagger UI
 

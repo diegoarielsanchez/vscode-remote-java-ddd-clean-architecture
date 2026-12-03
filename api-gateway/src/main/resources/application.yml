@@ -91,6 +91,18 @@ spring:
                     name: orderCircuitBreaker
                     fallbackUri: forward:/fallback/unavailable
 
+            # ── Assistant Service (order drafting; off unless ASSISTANT_ENABLED=true) ──
+            # No CircuitBreaker filter: its time limiter cuts requests off after 1 s, and one message can take
+            # several model calls (up to assistant.max-steps-per-message, 60 s each). A bounded response timeout
+            # replaces it; with no assistant-service instance registered the load balancer answers 503.
+            - id: assistant
+              uri: lb://assistant-service
+              predicates:
+                - Path=/api/v1/assistant/**
+              metadata:
+                connect-timeout: 5000
+                response-timeout: 300000
+
           # Global CORS (also enforced via SecurityConfig)
           globalcors:
             cors-configurations:

@@ -295,6 +295,36 @@ services:
     restart: unless-stopped
     # No ports: — only reachable via gateway through Eureka discovery
 
+  # ── Assistant Service (order drafting) ──────────────────────────────────────
+  # Runs with the assistant switched off: /api/v1/assistant/** answers 404 and no model is called.
+  # It refuses to start with ASSISTANT_ENABLED=true under the prod profile until drafts, conversations
+  # and the audit trail are stored durably (see assistant-service/README.md, "Before enabling it").
+  assistant-service:
+    container_name: assistant-service-ddd-clean
+    build:
+      context: assistant-service
+      dockerfile: assistant-application/Dockerfile
+      additional_contexts:
+        domain-commons: domain-commons
+    networks: [backend]
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      JWT_SECRET: ${JWT_SECRET}
+      EUREKA_URL: http://${EUREKA_USER}:${EUREKA_PASSWORD}@eureka-server:8761/eureka/
+      ASSISTANT_ENABLED: "false"
+      OTEL_SERVICE_NAME: assistant-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: otlp
+      OTEL_RESOURCE_ATTRIBUTES: service.namespace=ddd-clean-architecture
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+    restart: unless-stopped
+    # No ports: — only reachable via gateway through Eureka discovery
+
   # ── Identity Service ──────────────────────────────────────────────────────
   identity-service:
     container_name: identity-service-ddd-clean
